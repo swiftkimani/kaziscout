@@ -20,6 +20,7 @@ const mcpEnv = z.object({
   MCP_PUBLIC_URL: z.url().default('http://127.0.0.1:8790'),
   MCP_DATA_DIR: z.string().default('./var/mcp'),
   MCP_MAX_USERS: z.coerce.number().int().min(1).max(10_000).default(200),
+  MCP_SCAN_CONCURRENCY: z.coerce.number().int().min(1).max(20).default(2),
   CLERK_PUBLISHABLE_KEY: optional.pipe(
     z
       .string()
@@ -68,7 +69,12 @@ const log = (fields: Record<string, unknown>) =>
   process.stdout.write(`${JSON.stringify({ time: new Date().toISOString(), ...fields })}\n`);
 
 const users = new UserDirectory(join(env.MCP_DATA_DIR, 'users.json'));
-const tenants = new TenantPool({ config, boards: loadBoards(), dataDir: env.MCP_DATA_DIR });
+const tenants = new TenantPool({
+  config,
+  boards: loadBoards(),
+  dataDir: env.MCP_DATA_DIR,
+  scanSlots: env.MCP_SCAN_CONCURRENCY,
+});
 const server = createMcpHttpServer({
   users,
   tenants,

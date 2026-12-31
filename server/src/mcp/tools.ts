@@ -135,7 +135,7 @@ export function createKaziServer(options: {
     {
       title: 'Scan every job source',
       description:
-        'Starts reading every job board and employer career page KaziScout follows, in the background; it takes about a minute. Call it again to see whether it has finished and how many new jobs it found, then use kazi_today or kazi_list_jobs. One scan per 10 minutes.',
+        'Starts reading every job board and employer career page KaziScout follows, in the background; it takes about a minute. When many people are scanning, it waits its turn and reports its place in the queue. Call it again to see whether it has finished and how many new jobs it found, then use kazi_today or kazi_list_jobs. One scan per 10 minutes.',
       annotations: { openWorldHint: true },
     },
     () => run(async () => scans.start()),

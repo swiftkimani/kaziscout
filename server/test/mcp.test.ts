@@ -9,7 +9,7 @@ import { frontendApiFromPublishableKey, type AccountVerifier } from '../src/mcp/
 import { createMcpHttpServer } from '../src/mcp/http-server.js';
 import { isScannable, loadBoards } from '../src/boards/registry.js';
 import { clerkPage, scriptJson, sourcesByPlace, tokenValue } from '../src/mcp/join-page.js';
-import { ScanRunner, TenantPool, type ApiCall } from '../src/mcp/tenant-pool.js';
+import { ScanRunner, ScanSlots, TenantPool, type ApiCall } from '../src/mcp/tenant-pool.js';
 import { UserDirectory } from '../src/mcp/user-directory.js';
 
 const NOW = new Date('2026-12-31T18:00:00Z');
@@ -114,7 +114,7 @@ describe('ScanRunner', () => {
         finish = resolve as (value: unknown) => void;
       });
     let clock = NOW;
-    const scans = new ScanRunner(call, () => clock);
+    const scans = new ScanRunner(call, () => clock, new ScanSlots(2));
 
     expect(scans.start().status).toBe('started');
     expect(scans.start().status).toBe('running');
@@ -135,6 +135,31 @@ describe('ScanRunner', () => {
 
     clock = new Date(NOW.getTime() + 11 * 60 * 1000);
     expect(scans.start().status).toBe('started');
+  });
+
+  it('queues scans beyond the server-wide limit and starts them in order', async () => {
+    const finishers: ((value: unknown) => void)[] = [];
+    const call: ApiCall = async <T>() =>
+      new Promise<T>((resolve) => {
+        finishers.push(resolve as (value: unknown) => void);
+      });
+    const slots = new ScanSlots(1);
+    const [amina, baraka, chao] = [1, 2, 3].map(() => new ScanRunner(call, () => NOW, slots));
+
+    expect(amina?.start().status).toBe('started');
+    expect(baraka?.start()).toMatchObject({ status: 'queued', placeInQueue: 1 });
+    expect(chao?.start()).toMatchObject({ status: 'queued', placeInQueue: 2 });
+    expect(finishers).toHaveLength(1);
+
+    finishers[0]?.({ data: [] });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(baraka?.start().status).toBe('running');
+    expect(chao?.start()).toMatchObject({ status: 'queued', placeInQueue: 1 });
+    expect(finishers).toHaveLength(2);
+  });
+
+  it('refuses a scan limit below one', () => {
+    expect(() => new ScanSlots(0)).toThrow(RangeError);
   });
 });
 

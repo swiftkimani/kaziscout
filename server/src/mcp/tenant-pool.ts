@@ -23,24 +23,79 @@ type LastScan =
   | { finishedAt: string; error: string };
 
 export type ScanStatus =
+  | { status: 'queued'; queuedAt: string; placeInQueue: number; lastScan?: LastScan }
   | { status: 'started' | 'running'; startedAt: string; lastScan?: LastScan }
   | { status: 'resting'; lastScan: LastScan; nextScanAfter: string };
+
+/**
+ * Lets a fixed number of scans run at once across everyone on the server; the rest wait their
+ * turn in arrival order. Each scan reads every source, so many at once would exhaust memory.
+ */
+export class ScanSlots {
+  private busy = 0;
+  private readonly waiting: (() => void)[] = [];
+
+  constructor(readonly limit: number) {
+    if (!Number.isInteger(limit) || limit < 1) {
+      throw new RangeError('The number of scan slots must be a whole number of at least 1');
+    }
+  }
+
+  /**
+   * Runs work as soon as a slot is free. `done` settles with the work's own result;
+   * `placeInQueue` is how many scans are ahead of it, 0 once it is running.
+   */
+  run<T>(work: () => Promise<T>): { done: Promise<T>; placeInQueue: () => number } {
+    let begin: () => void = () => {};
+    const done = new Promise<T>((resolve, reject) => {
+      begin = () => {
+        this.busy += 1;
+        void work()
+          .then(resolve, reject)
+          .finally(() => {
+            this.busy -= 1;
+            this.waiting.shift()?.();
+          });
+      };
+    });
+    if (this.busy < this.limit) begin();
+    else this.waiting.push(begin);
+    return {
+      done,
+      placeInQueue: () => {
+        const index = this.waiting.indexOf(begin);
+        return index === -1 ? 0 : index + 1;
+      },
+    };
+  }
+}
 
 /**
  * Runs a person's scan in the background. A scan takes about a minute, longer than an AI client
  * waits for one tool call, so the tool starts it and later calls read how it went.
  */
 export class ScanRunner {
+  private queued?: { since: Date; placeInQueue: () => number };
   private runningSince?: Date;
   private last?: LastScan;
 
   constructor(
     private readonly call: ApiCall,
     private readonly now: () => Date,
+    private readonly slots: ScanSlots,
   ) {}
 
   start(): ScanStatus {
     const now = this.now();
+    const ahead = this.queued?.placeInQueue() ?? 0;
+    if (this.queued && ahead > 0) {
+      return {
+        status: 'queued',
+        queuedAt: this.queued.since.toISOString(),
+        placeInQueue: ahead,
+        lastScan: this.last,
+      };
+    }
     if (this.runningSince) {
       return { status: 'running', startedAt: this.runningSince.toISOString(), lastScan: this.last };
     }
@@ -54,8 +109,12 @@ export class ScanRunner {
         };
       }
     }
-    this.runningSince = now;
-    void this.call<{ data: BoardScan[] }>('POST', '/v1/scans')
+    const { done, placeInQueue } = this.slots.run(() => {
+      this.runningSince = this.now();
+      return this.call<{ data: BoardScan[] }>('POST', '/v1/scans');
+    });
+    this.queued = { since: now, placeInQueue };
+    void done
       .then(({ data }) => {
         this.last = {
           finishedAt: this.now().toISOString(),
@@ -71,9 +130,13 @@ export class ScanRunner {
         };
       })
       .finally(() => {
+        this.queued = undefined;
         this.runningSince = undefined;
       });
-    return { status: 'started', startedAt: now.toISOString(), lastScan: this.last };
+    const place = placeInQueue();
+    return place > 0
+      ? { status: 'queued', queuedAt: now.toISOString(), placeInQueue: place, lastScan: this.last }
+      : { status: 'started', startedAt: now.toISOString(), lastScan: this.last };
   }
 }
 
@@ -90,15 +153,20 @@ export interface Tenant {
  */
 export class TenantPool {
   private readonly tenants = new Map<string, Promise<Tenant>>();
+  private readonly scanSlots: ScanSlots;
 
   constructor(
     private readonly options: {
       config: Config;
       boards: Board[];
       dataDir: string;
+      /** How many people's scans may run at the same time. */
+      scanSlots?: number;
       now?: () => Date;
     },
-  ) {}
+  ) {
+    this.scanSlots = new ScanSlots(options.scanSlots ?? 2);
+  }
 
   get(userId: string): Promise<Tenant> {
     let tenant = this.tenants.get(userId);
@@ -137,7 +205,7 @@ export class TenantPool {
       }
       return body;
     };
-    const scans = new ScanRunner(call, this.options.now ?? (() => new Date()));
+    const scans = new ScanRunner(call, this.options.now ?? (() => new Date()), this.scanSlots);
     return { app, db, call, scans };
   }
 }
