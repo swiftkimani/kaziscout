@@ -12,6 +12,17 @@ function readWebFile(path: string): string {
 }
 
 const TOKENS = readWebFile('src/styles/tokens.css');
+
+/**
+ * Screens from KaziScout itself, shown on the page and served at /screens/<name>. The path
+ * resolves to server/assets/mcp from both src/mcp and dist/mcp.
+ */
+export const SCREENS: ReadonlyMap<string, Buffer> = new Map(
+  ['today.webp', 'weak-match.webp'].map((name) => [
+    name,
+    readFileSync(fileURLToPath(new URL(`../../assets/mcp/${name}`, import.meta.url))),
+  ]),
+);
 const FAVICON = `data:image/svg+xml,${encodeURIComponent(readWebFile('public/favicon.svg'))}`;
 
 /** A design token's value as tokens.css writes it. Clerk's appearance options take values, not CSS variables. */
@@ -75,6 +86,9 @@ h1 { margin: 0 0 var(--space-2); font-size: var(--text-2xl); }
 .intro p + p { margin-top: var(--space-3); }
 .details h2 { margin: 0 0 var(--space-1); font-size: var(--text-lg); }
 .section-note { margin-bottom: var(--space-3); color: var(--text-muted); font-size: var(--text-sm); }
+.screen { margin: 0 0 var(--space-6); }
+.screen img { display: block; width: 100%; height: auto; background: var(--surface); border: var(--border-width) solid var(--border); border-radius: var(--radius-md); }
+.screen figcaption { margin-top: var(--space-2); color: var(--text-muted); font-size: var(--text-sm); }
 .rows { margin: 0; padding: 0; list-style: none; background: var(--surface); border: var(--border-width) solid var(--border); border-radius: var(--radius-md); }
 .rows li { display: grid; gap: var(--space-1); padding: var(--space-3) var(--space-4); }
 .rows li + li { border-top: var(--border-width) solid var(--border); }
@@ -154,6 +168,12 @@ function details(sources: { place: string; names: string[] }[]): string {
     )
     .join('');
   return `<div class="details">
+<section aria-labelledby="screens-title">
+<h2 id="screens-title">What it looks like</h2>
+<p class="section-note">Screens from KaziScout with a sample CV. The postings are real.</p>
+<figure class="screen"><img src="/screens/today.webp" width="1240" height="677" alt="KaziScout's Today screen: new postings, each with a score out of 5, its board and how long ago it was listed."><figcaption>New postings, each scored from 1 to 5 against the CV.</figcaption></figure>
+<figure class="screen"><img src="/screens/weak-match.webp" width="1240" height="605" loading="lazy" alt="A remote posting limited to the US, scored 2 of 5 for someone in Kenya. Location shows 0 percent and the gap reads: Remote, but limited to US Only."><figcaption>A remote job open only in the US scores 2 of 5 for someone in Kenya.</figcaption></figure>
+</section>
 <section aria-labelledby="menu-title">
 <h2 id="menu-title">What Claude can do with it</h2>
 <p class="section-note">These appear in Claude’s prompt menu once the connector is added. You can also ask in your own words.</p>
@@ -392,7 +412,7 @@ export function pageSecurityPolicy(frontendApi?: string): string {
     "default-src 'none'",
     clerk ? `script-src ${CLERK_SCRIPT_HASH} ${clerk} ${TURNSTILE}` : "script-src 'none'",
     "style-src 'unsafe-inline'",
-    clerk ? 'img-src data: https://img.clerk.com' : 'img-src data:',
+    clerk ? "img-src 'self' data: https://img.clerk.com" : "img-src 'self' data:",
     clerk ? `connect-src 'self' ${clerk}` : "connect-src 'none'",
     ...(clerk ? [`frame-src ${TURNSTILE}`, "worker-src 'self' blob:"] : []),
     "form-action 'self'",

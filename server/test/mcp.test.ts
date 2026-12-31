@@ -237,6 +237,15 @@ describe('MCP HTTP server', () => {
     await start();
     const page = await fetch(`${base}/`);
     expect(page.headers.get('content-security-policy')).toContain("script-src 'none'");
+    expect(await page.text()).toContain('<img src="/screens/today.webp" width="1240" height="677"');
+    const screen = await fetch(`${base}/screens/today.webp`);
+    expect(screen.headers.get('content-type')).toBe('image/webp');
+    expect(
+      Buffer.from(await screen.arrayBuffer())
+        .subarray(8, 12)
+        .toString(),
+    ).toBe('WEBP');
+    expect((await fetch(`${base}/screens/missing.webp`)).status).toBe(404);
     const joined = await fetch(`${base}/join`, {
       method: 'POST',
       body: new URLSearchParams({ name: 'Amina' }),

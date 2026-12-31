@@ -12,7 +12,7 @@ import {
 } from '@modelcontextprotocol/node';
 import { createMcpHandler } from '@modelcontextprotocol/server';
 import type { AccountVerifier } from './accounts.js';
-import { clerkPage, joinDone, joinForm, pageSecurityPolicy } from './join-page.js';
+import { clerkPage, joinDone, joinForm, pageSecurityPolicy, SCREENS } from './join-page.js';
 import type { TenantPool } from './tenant-pool.js';
 import { createKaziServer } from './tools.js';
 import type { McpUser, UserDirectory } from './user-directory.js';
@@ -57,7 +57,7 @@ function send(
   response: ServerResponse,
   status: number,
   type: string,
-  body: string,
+  body: string | Buffer,
   headers: OutgoingHttpHeaders = {},
 ): void {
   response.writeHead(status, {
@@ -209,6 +209,14 @@ export function createMcpHttpServer(options: McpHttpOptions): Server {
       return send(response, 200, 'application/json', JSON.stringify({ status: 'ok' }));
     if (path === '/' && request.method === 'GET') {
       return sendPage(response, 200, accounts ? clerkPage(accounts) : joinForm());
+    }
+    const screen = request.method === 'GET' && /^\/screens\/([a-z-]+\.webp)$/.exec(path)?.[1];
+    if (screen) {
+      const image = SCREENS.get(screen);
+      if (image)
+        return send(response, 200, 'image/webp', image, {
+          'cache-control': 'public, max-age=86400',
+        });
     }
     if (path === '/connector' && request.method === 'POST' && accounts)
       return connector(request, response, accounts);
