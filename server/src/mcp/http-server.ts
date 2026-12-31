@@ -1,4 +1,10 @@
-import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import {
+  createServer,
+  type IncomingMessage,
+  type OutgoingHttpHeaders,
+  type Server,
+  type ServerResponse,
+} from 'node:http';
 import {
   hostHeaderValidation,
   toNodeHandler,
@@ -6,7 +12,7 @@ import {
 } from '@modelcontextprotocol/node';
 import { createMcpHandler } from '@modelcontextprotocol/server';
 import type { AccountVerifier } from './accounts.js';
-import { clerkPage, joinDone, joinForm } from './join-page.js';
+import { clerkPage, joinDone, joinForm, pageSecurityPolicy } from './join-page.js';
 import type { TenantPool } from './tenant-pool.js';
 import { createKaziServer } from './tools.js';
 import type { McpUser, UserDirectory } from './user-directory.js';
@@ -47,13 +53,20 @@ async function readForm(request: IncomingMessage): Promise<URLSearchParams | und
   return new URLSearchParams(Buffer.concat(chunks).toString('utf8'));
 }
 
-function send(response: ServerResponse, status: number, type: string, body: string): void {
+function send(
+  response: ServerResponse,
+  status: number,
+  type: string,
+  body: string,
+  headers: OutgoingHttpHeaders = {},
+): void {
   response.writeHead(status, {
     'content-type': type,
     'cache-control': 'no-store',
     'x-content-type-options': 'nosniff',
     'referrer-policy': 'no-referrer',
     'x-frame-options': 'DENY',
+    ...headers,
   });
   response.end(body);
 }
@@ -87,6 +100,11 @@ export function createMcpHttpServer(options: McpHttpOptions): Server {
   const now = options.now ?? (() => new Date());
   const handlers = new Map<string, NodeMcpRequestHandler>();
   const isUnderLimit = hourlyLimiter(ADDRESSES_PER_HOUR, now);
+  const pagePolicy = pageSecurityPolicy(accounts?.frontendApi);
+  const sendPage = (response: ServerResponse, status: number, html: string) =>
+    send(response, status, 'text/html; charset=utf-8', html, {
+      'content-security-policy': pagePolicy,
+    });
   const validateHost = hostHeaderValidation([
     new URL(publicUrl).hostname,
     'localhost',
@@ -169,17 +187,16 @@ export function createMcpHttpServer(options: McpHttpOptions): Server {
     const form = await readForm(request);
     const name = form?.get('name')?.trim() ?? '';
     const refuse = (status: number, error: string) =>
-      send(response, status, 'text/html; charset=utf-8', joinForm({ error, name }));
+      sendPage(response, status, joinForm({ error, name }));
     if (!form) return refuse(413, 'That form was too large. Please try again.');
     if (!isUnderLimit(request.socket.remoteAddress ?? 'local'))
       return refuse(429, 'Too many sign-ups. Try again in an hour.');
     if (!name || name.length > 80) return refuse(400, 'Enter your name, up to 80 characters.');
     const issued = issueAddress({ id: crypto.randomUUID(), name });
     if (!issued) return refuse(503, 'KaziScout is full right now.');
-    send(
+    sendPage(
       response,
       201,
-      'text/html; charset=utf-8',
       joinDone({ name: issued.user.name, connectorUrl: issued.connectorUrl }),
     );
   };
@@ -191,8 +208,7 @@ export function createMcpHttpServer(options: McpHttpOptions): Server {
     if (path === '/health')
       return send(response, 200, 'application/json', JSON.stringify({ status: 'ok' }));
     if (path === '/' && request.method === 'GET') {
-      const html = accounts ? clerkPage(accounts) : joinForm();
-      return send(response, 200, 'text/html; charset=utf-8', html);
+      return sendPage(response, 200, accounts ? clerkPage(accounts) : joinForm());
     }
     if (path === '/connector' && request.method === 'POST' && accounts)
       return connector(request, response, accounts);

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { get, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -8,7 +9,13 @@ import { loadConfig } from '../src/config.js';
 import { frontendApiFromPublishableKey, type AccountVerifier } from '../src/mcp/accounts.js';
 import { createMcpHttpServer } from '../src/mcp/http-server.js';
 import { isScannable, loadBoards } from '../src/boards/registry.js';
-import { clerkPage, scriptJson, sourcesByPlace, tokenValue } from '../src/mcp/join-page.js';
+import {
+  clerkPage,
+  pageSecurityPolicy,
+  scriptJson,
+  sourcesByPlace,
+  tokenValue,
+} from '../src/mcp/join-page.js';
 import { ScanRunner, ScanSlots, TenantPool, type ApiCall } from '../src/mcp/tenant-pool.js';
 import { UserDirectory } from '../src/mcp/user-directory.js';
 
@@ -86,6 +93,24 @@ describe('clerkPage', () => {
     });
     expect(tokenValue('--primary')).toMatch(/^#[0-9a-f]{6}$/i);
     expect(html).toContain(`"colorPrimary":"${tokenValue('--primary')}"`);
+  });
+
+  it('runs only its own inline script, allowed by hash, with no inline event handlers', () => {
+    const html = clerkPage({
+      publishableKey: 'pk_test_x',
+      frontendApi: 'example.clerk.accounts.dev',
+    });
+    const inline = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((match) => match[1]);
+    expect(inline).toHaveLength(1);
+    const hash = createHash('sha256')
+      .update(inline[0] ?? '')
+      .digest('base64');
+    const policy = pageSecurityPolicy('example.clerk.accounts.dev');
+    expect(policy).toContain(
+      `script-src 'sha256-${hash}' https://example.clerk.accounts.dev https://challenges.cloudflare.com;`,
+    );
+    expect(policy).toContain("frame-ancestors 'none'");
+    expect(html).not.toMatch(/\son[a-z]+=/i);
   });
 
   it('writes page settings that cannot close their script element', () => {
@@ -210,9 +235,14 @@ describe('MCP HTTP server', () => {
 
   it('gives a local sign-up a connector that lists the KaziScout tools', async () => {
     await start();
-    const html = await (
-      await fetch(`${base}/join`, { method: 'POST', body: new URLSearchParams({ name: 'Amina' }) })
-    ).text();
+    const page = await fetch(`${base}/`);
+    expect(page.headers.get('content-security-policy')).toContain("script-src 'none'");
+    const joined = await fetch(`${base}/join`, {
+      method: 'POST',
+      body: new URLSearchParams({ name: 'Amina' }),
+    });
+    expect(joined.headers.get('content-security-policy')).toContain("default-src 'none'");
+    const html = await joined.text();
     const connector = atTestPort(
       /http:\/\/127\.0\.0\.1\/mcp\/[A-Za-z0-9_-]+/.exec(html)?.[0] ?? '',
     );

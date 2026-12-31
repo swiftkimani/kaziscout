@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
@@ -342,14 +343,15 @@ const CLERK_SCRIPT = `
   new MutationObserver(function (changes, observer) {
     if (el('sign-in').childElementCount) { el('sign-in-loading').hidden = true; observer.disconnect(); }
   }).observe(el('sign-in'), { childList: true, subtree: true });
-  window.kaziLoadFailed = loadFailed;
-  window.kaziStart = function () {
-    // Clerk v6 ships its sign-in screens separately; ui.browser.js registers them first.
-    window.Clerk.load({ ui: { ClerkUI: window.__internal_ClerkUICtor }, appearance: config.appearance }).then(function () {
+  // Both Clerk scripts have run by the window's load event; one missing means it did not load.
+  window.addEventListener('load', function () {
+    if (!window.Clerk || !window.__internal_ClerkUICtor) return loadFailed();
+    // Clerk v6 ships its sign-in screens separately, in ui.browser.js.
+    window.Clerk.load({ ui: { ClerkUI: window.__internal_ClerkUICtor }, appearance: config.appearance, telemetry: false }).then(function () {
       window.Clerk.addListener(render);
       render();
     }, loadFailed);
-  };
+  });
   el('create').addEventListener('click', function () {
     var button = el('create');
     button.disabled = true;
@@ -374,6 +376,30 @@ const CLERK_SCRIPT = `
   });
 })();
 `;
+
+// The page's one inline script is allowed by its hash, so no other inline script can run.
+const CLERK_SCRIPT_HASH = `'sha256-${createHash('sha256').update(CLERK_SCRIPT).digest('base64')}'`;
+const TURNSTILE = 'https://challenges.cloudflare.com';
+
+/**
+ * The Content-Security-Policy for these pages. Local mode runs no script at all. Hosted mode
+ * allows what Clerk's CSP guide lists: its Frontend API, its image host, and Cloudflare's bot
+ * check on sign-up. Clerk writes its own styles at run time, so inline styles stay allowed.
+ */
+export function pageSecurityPolicy(frontendApi?: string): string {
+  const clerk = frontendApi ? `https://${frontendApi}` : undefined;
+  return [
+    "default-src 'none'",
+    clerk ? `script-src ${CLERK_SCRIPT_HASH} ${clerk} ${TURNSTILE}` : "script-src 'none'",
+    "style-src 'unsafe-inline'",
+    clerk ? 'img-src data: https://img.clerk.com' : 'img-src data:',
+    clerk ? `connect-src 'self' ${clerk}` : "connect-src 'none'",
+    ...(clerk ? [`frame-src ${TURNSTILE}`, "worker-src 'self' blob:"] : []),
+    "form-action 'self'",
+    "base-uri 'none'",
+    "frame-ancestors 'none'",
+  ].join('; ');
+}
 
 /** Hosted mode: sign in with Clerk, then make a personal connector address. */
 export function clerkPage(options: { publishableKey: string; frontendApi: string }): string {
@@ -406,7 +432,7 @@ ${PRIVATE_NOTE}
 </aside>`,
     scripts: `<script type="application/json" id="kazi-config">${scriptJson({ appearance: clerkAppearance() })}</script>
 <script>${CLERK_SCRIPT}</script>
-<script src="${escapeHtml(uiSrc)}" crossorigin="anonymous" onerror="kaziLoadFailed()"></script>
-<script src="${escapeHtml(src)}" data-clerk-publishable-key="${escapeHtml(options.publishableKey)}" crossorigin="anonymous" onload="kaziStart()" onerror="kaziLoadFailed()"></script>`,
+<script src="${escapeHtml(uiSrc)}" crossorigin="anonymous"></script>
+<script src="${escapeHtml(src)}" data-clerk-publishable-key="${escapeHtml(options.publishableKey)}" crossorigin="anonymous"></script>`,
   });
 }
