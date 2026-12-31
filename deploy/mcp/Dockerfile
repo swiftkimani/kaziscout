@@ -21,6 +21,7 @@ COPY web/src/styles/tokens.css web/src/styles/tokens.css
 RUN pnpm --filter @kaziscout/server build
 
 ENV NODE_ENV=production \
+    CLERK_TELEMETRY_DISABLED=1 \
     MCP_HOST=0.0.0.0 \
     MCP_PORT=8790 \
     MCP_DATA_DIR=/data

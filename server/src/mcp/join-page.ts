@@ -124,7 +124,8 @@ const CLERK_SCRIPT = `
     el('how-to-add').hidden = false;
   }
   window.kaziStart = function () {
-    window.Clerk.load().then(function () {
+    // Clerk v6 ships its sign-in screens separately; ui.browser.js registers them first.
+    window.Clerk.load({ ui: { ClerkUI: window.__internal_ClerkUICtor } }).then(function () {
       window.Clerk.addListener(render);
       render();
     }, function () {
@@ -155,7 +156,9 @@ const CLERK_SCRIPT = `
 
 /** Hosted mode: sign in with Clerk, then make a personal connector address. */
 export function clerkPage(options: { publishableKey: string; frontendApi: string }): string {
-  const src = `https://${options.frontendApi}/npm/@clerk/clerk-js@6/dist/clerk.browser.js`;
+  const host = `https://${options.frontendApi}/npm`;
+  const uiSrc = `${host}/@clerk/ui@1/dist/ui.browser.js`;
+  const src = `${host}/@clerk/clerk-js@6/dist/clerk.browser.js`;
   return page(
     'Get your connector',
     `${INTRO}
@@ -171,6 +174,7 @@ export function clerkPage(options: { publishableKey: string; frontendApi: string
 <div class="actions"><button type="button" class="quiet" id="sign-out">Sign out</button></div>
 </section>
 <script>${CLERK_SCRIPT}</script>
+<script src="${escapeHtml(uiSrc)}" crossorigin="anonymous" onerror="kaziLoadFailed()"></script>
 <script src="${escapeHtml(src)}" data-clerk-publishable-key="${escapeHtml(options.publishableKey)}" crossorigin="anonymous" onload="kaziStart()" onerror="kaziLoadFailed()"></script>`,
   );
 }

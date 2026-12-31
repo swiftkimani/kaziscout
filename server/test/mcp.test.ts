@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { loadConfig } from '../src/config.js';
 import { frontendApiFromPublishableKey, type AccountVerifier } from '../src/mcp/accounts.js';
 import { createMcpHttpServer } from '../src/mcp/http-server.js';
+import { clerkPage } from '../src/mcp/join-page.js';
 import { ScanRunner, TenantPool, type ApiCall } from '../src/mcp/tenant-pool.js';
 import { UserDirectory } from '../src/mcp/user-directory.js';
 
@@ -57,6 +58,24 @@ describe('frontendApiFromPublishableKey', () => {
 
   it('rejects something that is not a publishable key', () => {
     expect(() => frontendApiFromPublishableKey('sk_test_abc')).toThrow();
+  });
+});
+
+describe('clerkPage', () => {
+  it("loads Clerk's sign-in screens before the Clerk script that mounts them", () => {
+    const html = clerkPage({
+      publishableKey: 'pk_test_x',
+      frontendApi: 'example.clerk.accounts.dev',
+    });
+    const ui = html.indexOf(
+      'https://example.clerk.accounts.dev/npm/@clerk/ui@1/dist/ui.browser.js',
+    );
+    const core = html.indexOf(
+      'https://example.clerk.accounts.dev/npm/@clerk/clerk-js@6/dist/clerk.browser.js',
+    );
+    expect(ui).toBeGreaterThan(-1);
+    expect(core).toBeGreaterThan(ui);
+    expect(html).toContain('ClerkUI: window.__internal_ClerkUICtor');
   });
 });
 
