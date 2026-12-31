@@ -11,7 +11,7 @@ First public release: a working local job-search agent for Africa with a web UI.
 | Area                       | State           | Notes                                                                                                                      |
 | -------------------------- | --------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | MCP server (Claude)        | done, hosted    | 16 tools and 9 prompt-menu workflows; 19 tests. Hosted on Clerk development keys; sign-in screen checked, no full sign-in  |
-| Source registry            | done            | 131 sources re-checked on 2026-12-31; 56 scanned (24 boards, 32 employers)                                                 |
+| Source registry            | done            | 131 sources re-checked on 2026-12-31; 57 scanned (24 boards, 33 employers)                                                 |
 | Scanners                   | done            | RSS, Teamtailor feeds, 3 remote job APIs, 7 hiring systems. Every employer was scanned live.                               |
 | Countries and regions      | done            | 234 countries; region limits resolve for every profile; limits stated in posting text are read                             |
 | Scoring                    | done            | Keyword scorer tested. AI path run live against Ollama `qwen2.5:1.5b`. Claude path not run live.                           |
@@ -116,8 +116,8 @@ Can be done by anyone (a longer list of automation and interface ideas is in
 - Boards without dates in their feed (iHarare Jobs, VacancyMail) are listed by first-seen time.
 - Career Point Kenya's feed mixes career articles with vacancies. Corporate Staffing's feed held
   only articles and is now link-out.
-- Apollo Agriculture, FHI 360 and Mastercard stopped answering on 2026-12-31 and are not scanned
-  until a re-check finds them live.
+- FHI 360's and Mastercard's Workday sites answer KaziScout with HTTP 429 since 2026-12-31, so
+  they are not scanned until a re-check finds them live.
 - Some Remote OK descriptions arrive with mis-encoded characters from the source.
 - The Claude client does not opt in to server-side refusal fallbacks.
 - Alerts fire only after scheduled scans, not manual ones.

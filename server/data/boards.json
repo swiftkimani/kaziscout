@@ -568,7 +568,7 @@
     "access": {
       "type": "listing"
     },
-    "status": "live",
+    "status": "down",
     "checkedAt": "2026-12-31"
   },
   {
@@ -1615,11 +1615,12 @@
     "language": "en",
     "access": {
       "type": "ats",
-      "provider": "lever",
-      "slug": "apolloagriculture"
+      "provider": "workable",
+      "slug": "apollo-agriculture"
     },
-    "status": "down",
-    "checkedAt": "2026-12-31"
+    "status": "live",
+    "checkedAt": "2026-12-31",
+    "note": "Moved its hiring from Lever to Workable."
   },
   {
     "id": "zipline",
