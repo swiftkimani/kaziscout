@@ -25,12 +25,11 @@
     "category": "general",
     "language": "en",
     "access": {
-      "type": "rss",
-      "feedUrl": "https://www.corporatestaffing.co.ke/feed/"
+      "type": "listing"
     },
     "status": "live",
     "checkedAt": "2026-12-31",
-    "note": "Feed mixes vacancies with career articles."
+    "note": "Its feed carries career articles, not vacancies, so KaziScout links out to the board."
   },
   {
     "id": "career-point-kenya",
