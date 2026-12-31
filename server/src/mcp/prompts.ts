@@ -135,3 +135,10 @@ export function registerKaziPrompts(server: McpServer): void {
     );
   }
 }
+
+/** The workflows in the order Claude's prompt menu lists them, for pages that describe the connector. */
+export const PROMPT_MENU: readonly { title: string; description: string }[] = [
+  ...JOB_WORKFLOWS,
+  MESSAGE_WORKFLOW,
+  ...SEARCH_WORKFLOWS,
+].map(({ title, description }) => ({ title, description }));

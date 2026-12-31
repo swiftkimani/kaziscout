@@ -16,8 +16,9 @@ COPY server/tsconfig.json server/tsconfig.build.json server/
 COPY server/scripts server/scripts
 COPY server/data server/data
 COPY server/src server/src
-# The sign-in page reuses the web app's design tokens.
+# The sign-in page reuses the web app's design tokens and brand mark.
 COPY web/src/styles/tokens.css web/src/styles/tokens.css
+COPY web/public/favicon.svg web/public/favicon.svg
 RUN pnpm --filter @kaziscout/server build
 
 ENV NODE_ENV=production \

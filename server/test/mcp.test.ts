@@ -7,7 +7,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { loadConfig } from '../src/config.js';
 import { frontendApiFromPublishableKey, type AccountVerifier } from '../src/mcp/accounts.js';
 import { createMcpHttpServer } from '../src/mcp/http-server.js';
-import { clerkPage } from '../src/mcp/join-page.js';
+import { isScannable, loadBoards } from '../src/boards/registry.js';
+import { clerkPage, scriptJson, sourcesByPlace, tokenValue } from '../src/mcp/join-page.js';
 import { ScanRunner, TenantPool, type ApiCall } from '../src/mcp/tenant-pool.js';
 import { UserDirectory } from '../src/mcp/user-directory.js';
 
@@ -76,6 +77,32 @@ describe('clerkPage', () => {
     expect(ui).toBeGreaterThan(-1);
     expect(core).toBeGreaterThan(ui);
     expect(html).toContain('ClerkUI: window.__internal_ClerkUICtor');
+  });
+
+  it("dresses Clerk in the web app's own colours", () => {
+    const html = clerkPage({
+      publishableKey: 'pk_test_x',
+      frontendApi: 'example.clerk.accounts.dev',
+    });
+    expect(tokenValue('--primary')).toMatch(/^#[0-9a-f]{6}$/i);
+    expect(html).toContain(`"colorPrimary":"${tokenValue('--primary')}"`);
+  });
+
+  it('writes page settings that cannot close their script element', () => {
+    const json = scriptJson({ text: '</script><script>alert(1)</script>' });
+    expect(json).not.toContain('<');
+    expect(JSON.parse(json)).toEqual({ text: '</script><script>alert(1)</script>' });
+  });
+
+  it('lists every scanned source once, Africa-wide first and remote boards last', () => {
+    const boards = loadBoards();
+    const groups = sourcesByPlace(boards);
+    const listed = groups.flatMap((group) => group.names);
+    expect(listed).toHaveLength(boards.filter(isScannable).length);
+    expect(new Set(listed).size).toBe(listed.length);
+    expect(groups[0]?.place).toBe('Across Africa');
+    expect(groups.at(-1)?.place).toBe('Remote jobs');
+    expect(groups.map((group) => group.place)).toContain('Kenya');
   });
 });
 
