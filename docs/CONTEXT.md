@@ -10,8 +10,8 @@ First public release: a working local job-search agent for Africa with a web UI.
 
 | Area                       | State           | Notes                                                                                                                      |
 | -------------------------- | --------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| MCP server (Claude)        | done, run       | 15 tools and a prompt; local mode run end to end with curl and 11 tests. Hosted Clerk sign-in needs live keys              |
-| Source registry            | done            | 131 sources checked on 2026-10-06; 60 scanned (25 boards, 35 employers)                                                    |
+| MCP server (Claude)        | done, hosted    | 16 tools and 9 prompt-menu workflows; 19 tests. Hosted on Clerk development keys; sign-in screen checked, no full sign-in  |
+| Source registry            | done            | 131 sources re-checked on 2026-12-31; 56 scanned (24 boards, 32 employers)                                                 |
 | Scanners                   | done            | RSS, Teamtailor feeds, 3 remote job APIs, 7 hiring systems. Every employer was scanned live.                               |
 | Countries and regions      | done            | 234 countries; region limits resolve for every profile; limits stated in posting text are read                             |
 | Scoring                    | done            | Keyword scorer tested. AI path run live against Ollama `qwen2.5:1.5b`. Claude path not run live.                           |
@@ -28,6 +28,10 @@ First public release: a working local job-search agent for Africa with a web UI.
 
 ## Done
 
+- 2026-12-31 Connector page reworked to match the app (#15); `kazi_check_message` checks job
+  offers pasted from WhatsApp, SMS or email (#16); Corporate Staffing became link-out and the
+  mobile money sign needs one clause (#17); scans queue beyond `MCP_SCAN_CONCURRENCY` (#18);
+  Content-Security-Policy on the connector page (#19). Boards re-checked.
 - 2026-12-31 MCP server for Claude, hosted for many people: one SQLite file per person, Clerk
   sign-in, personal connector addresses, background scans (ADR-0007). Container in `deploy/mcp/`.
 - 2026-10-06 First round of roadmap items: see `docs/ROADMAP.md` for built and not built.
@@ -65,8 +69,7 @@ These need something only the owner can supply.
 Can be done by anyone (a longer list of automation and interface ideas is in
 `docs/ROADMAP.md`):
 
-6. Expose KaziScout's own tools as an MCP server so agents need no HTTP calls.
-7. More source types from career-ops, each verified against a real employer first.
+6. More source types from career-ops, each verified against a real employer first.
 
 ## Decisions
 
@@ -103,14 +106,18 @@ Can be done by anyone (a longer list of automation and interface ideas is in
   MCP server (ADR-0007), which has no web screens of its own beyond the sign-in page.
 - MCP connector tokens travel in the URL and so appear in the host proxy's access log; replace
   with OAuth through Clerk (ADR-0007 follow-ups). Each person scans every source separately.
-- The MCP sign-in page sets no Content-Security-Policy yet; Clerk's script hosts need listing.
+- The hosted MCP server runs on Clerk development keys, which have strict usage limits; move to
+  a production Clerk instance before inviting many people.
 - A role located only as "Remote" whose text states no limit is treated as open to everyone.
 - "Georgia" in a location is read as the country, not the US state.
 - Personio was not added: the only tenants that answered returned an identical placeholder.
 - Workday is read 20 roles at a time and SmartRecruiters 100, both without descriptions;
   "Fetch full posting" fills a description in. Elastic's Greenhouse feed exceeds the 5 MB cap.
 - Boards without dates in their feed (iHarare Jobs, VacancyMail) are listed by first-seen time.
-- Corporate Staffing and Career Point Kenya feeds mix career articles with vacancies.
+- Career Point Kenya's feed mixes career articles with vacancies. Corporate Staffing's feed held
+  only articles and is now link-out.
+- Apollo Agriculture, FHI 360 and Mastercard stopped answering on 2026-12-31 and are not scanned
+  until a re-check finds them live.
 - Some Remote OK descriptions arrive with mis-encoded characters from the source.
 - The Claude client does not opt in to server-side refusal fallbacks.
 - Alerts fire only after scheduled scans, not manual ones.
