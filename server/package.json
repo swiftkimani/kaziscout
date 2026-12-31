@@ -12,12 +12,17 @@
     "typecheck": "tsc --noEmit",
     "cli": "tsx src/cli-main.ts",
     "db:migrate": "tsx --env-file-if-exists=../.env src/db/migrate-cli.ts",
-    "boards:verify": "tsx src/boards/verify-cli.ts"
+    "boards:verify": "tsx src/boards/verify-cli.ts",
+    "mcp": "tsx --env-file-if-exists=../.env src/mcp-main.ts",
+    "mcp:start": "node --env-file-if-exists=../.env dist/mcp-main.js"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.131.0",
+    "@clerk/backend": "3.41.0",
     "@fastify/rate-limit": "^11.2.0",
     "@fastify/static": "^10.1.5",
+    "@modelcontextprotocol/node": "2.0.0",
+    "@modelcontextprotocol/server": "2.0.0",
     "@mozilla/readability": "^0.6.0",
     "@zavora-ai/computer-use-mcp": "^7.4.0",
     "fast-xml-parser": "^5.11.2",
