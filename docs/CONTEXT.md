@@ -1,6 +1,6 @@
 # CONTEXT — KaziScout
 
-_Last updated: 2026-10-06 by Benard Kimani_
+_Last updated: 2026-12-31 by Benard Kimani_
 
 ## Current goal
 
@@ -10,6 +10,7 @@ First public release: a working local job-search agent for Africa with a web UI.
 
 | Area                       | State           | Notes                                                                                                                      |
 | -------------------------- | --------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| MCP server (Claude)        | done, run       | 15 tools and a prompt; local mode run end to end with curl and 11 tests. Hosted Clerk sign-in needs live keys              |
 | Source registry            | done            | 131 sources checked on 2026-10-06; 60 scanned (25 boards, 35 employers)                                                    |
 | Scanners                   | done            | RSS, Teamtailor feeds, 3 remote job APIs, 7 hiring systems. Every employer was scanned live.                               |
 | Countries and regions      | done            | 234 countries; region limits resolve for every profile; limits stated in posting text are read                             |
@@ -27,6 +28,8 @@ First public release: a working local job-search agent for Africa with a web UI.
 
 ## Done
 
+- 2026-12-31 MCP server for Claude, hosted for many people: one SQLite file per person, Clerk
+  sign-in, personal connector addresses, background scans (ADR-0007). Container in `deploy/mcp/`.
 - 2026-10-06 First round of roadmap items: see `docs/ROADMAP.md` for built and not built.
 - 2026-10-06 Profile set up from a CV with follow-up questions; desktop assist on under `pnpm dev`.
 - 2026-10-06 Skill for AI coding tools; add a job by link; store an outside assessment.
@@ -73,6 +76,7 @@ Can be done by anyone (a longer list of automation and interface ideas is in
 - ADR-0004 The human presses Submit
 - ADR-0005 AGPL-3.0-or-later, with the option of commercial licences
 - ADR-0006 Any country in the profile; location judged at scoring time
+- ADR-0007 A hosted MCP server with one private store per person
 
 ## Assumptions (made without confirmation — revisit)
 
@@ -95,8 +99,11 @@ Can be done by anyone (a longer list of automation and interface ideas is in
 - Cannot be closed in code: BrighterMonday, Jobberman, Fuzu and other large boards publish no
   feed and are link-out only; ReliefWeb needs an approved app name; 23 sources refuse automated
   checks and are marked "blocked".
-- Sign-in is one shared token for one owner. Multi-user accounts are deliberately left for the
-  hosted product.
+- The web app's sign-in is one shared token for one owner. Many people are served only by the
+  MCP server (ADR-0007), which has no web screens of its own beyond the sign-in page.
+- MCP connector tokens travel in the URL and so appear in the host proxy's access log; replace
+  with OAuth through Clerk (ADR-0007 follow-ups). Each person scans every source separately.
+- The MCP sign-in page sets no Content-Security-Policy yet; Clerk's script hosts need listing.
 - A role located only as "Remote" whose text states no limit is treated as open to everyone.
 - "Georgia" in a location is read as the country, not the US state.
 - Personio was not added: the only tenants that answered returned an identical placeholder.
