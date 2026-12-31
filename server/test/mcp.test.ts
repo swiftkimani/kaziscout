@@ -154,6 +154,27 @@ describe('MCP HTTP server', () => {
 
     const profile = await mcp(connector, 'tools/call', { name: 'kazi_get_profile', arguments: {} });
     expect(profile.message.result.content[0].text).toContain('No profile yet');
+
+    const prompts = await mcp(connector, 'prompts/list');
+    const promptNames = prompts.message.result.prompts.map(
+      (prompt: { name: string }) => prompt.name,
+    );
+    expect(promptNames).toEqual(
+      expect.arrayContaining([
+        'assess_job',
+        'scam_check',
+        'write_cover_letter',
+        'learning_plan_2027',
+      ]),
+    );
+
+    const fromLink = await mcp(connector, 'prompts/get', {
+      name: 'assess_job',
+      arguments: { job: 'https://boards.greenhouse.io/example/jobs/1' },
+    });
+    const text = fromLink.message.result.messages[0].content.text as string;
+    expect(text).toContain('kazi_add_job');
+    expect(text).toContain('never invent');
   });
 
   it('refuses an unknown connector token', async () => {

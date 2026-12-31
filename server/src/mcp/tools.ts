@@ -1,6 +1,7 @@
 import { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { APPLICATION_STATUSES } from '../repositories/applications.js';
+import { registerKaziPrompts } from './prompts.js';
 import { ApiCallError, type ApiCall, type ScanRunner } from './tenant-pool.js';
 
 // Long postings are cut so one tool result cannot crowd out the rest of the conversation.
@@ -343,25 +344,7 @@ export function createKaziServer(options: {
       ),
   );
 
-  server.registerPrompt(
-    'morning_job_hunt',
-    {
-      title: 'Morning job hunt',
-      description:
-        'Scan, judge today’s best matches against my CV, and draft what I need to apply.',
-    },
-    () => ({
-      messages: [
-        {
-          role: 'user',
-          content: {
-            type: 'text',
-            text: 'Run my morning job hunt with KaziScout. Check my profile, scan for new jobs, then look at today’s strong matches and anything closing soon. For the best three, read the full posting, judge it against my CV, and save your assessment. Then tell me which one to apply to first and why, flag any fee-charging postings, and draft a short cover letter for it using only what is in my CV.',
-          },
-        },
-      ],
-    }),
-  );
+  registerKaziPrompts(server);
 
   return server;
 }
