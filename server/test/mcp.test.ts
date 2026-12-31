@@ -187,6 +187,8 @@ describe('MCP HTTP server', () => {
       ]),
     );
 
+    expect(promptNames).toContain('check_message');
+
     const fromLink = await mcp(connector, 'prompts/get', {
       name: 'assess_job',
       arguments: { job: 'https://boards.greenhouse.io/example/jobs/1' },
@@ -194,6 +196,36 @@ describe('MCP HTTP server', () => {
     const text = fromLink.message.result.messages[0].content.text as string;
     expect(text).toContain('kazi_add_job');
     expect(text).toContain('never invent');
+  });
+
+  it('checks a pasted job message for fee-scam signs without storing it', async () => {
+    await start();
+    const html = await (
+      await fetch(`${base}/join`, { method: 'POST', body: new URLSearchParams({ name: 'Baraka' }) })
+    ).text();
+    const connector = atTestPort(
+      /http:\/\/127\.0\.0\.1\/mcp\/[A-Za-z0-9_-]+/.exec(html)?.[0] ?? '',
+    );
+    const check = async (text: string) => {
+      const { message } = await mcp(connector, 'tools/call', {
+        name: 'kazi_check_message',
+        arguments: { text },
+      });
+      return JSON.parse(message.result.content[0].text) as { warnings: string[]; summary: string };
+    };
+
+    const scam = await check(
+      'Data entry clerks needed in Nairobi. Pay a KSh 1,500 registration fee via M-Pesa to secure your slot today.',
+    );
+    expect(scam.warnings).toHaveLength(2);
+    expect(scam.summary).toContain('Do not pay');
+
+    const ordinary = await check('We are hiring a nurse in Kisumu. Apply on our careers page.');
+    expect(ordinary.warnings).toEqual([]);
+    expect(ordinary.summary).toContain('not proof');
+
+    const jobs = await mcp(connector, 'tools/call', { name: 'kazi_list_jobs', arguments: {} });
+    expect(jobs.message.result.content[0].text).not.toContain('Data entry');
   });
 
   it('refuses an unknown connector token', async () => {

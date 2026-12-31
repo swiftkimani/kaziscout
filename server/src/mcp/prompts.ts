@@ -15,6 +15,14 @@ function findJob(job: string): string {
     : `Read job ${job} with kazi_show_job.`;
 }
 
+const messageArgs = z.object({
+  message: z
+    .string()
+    .min(1)
+    .max(20_000)
+    .describe('The job message or offer, exactly as you received it'),
+});
+
 type Workflow = {
   name: string;
   title: string;
@@ -61,6 +69,16 @@ const JOB_WORKFLOWS: Workflow[] = [
   },
 ];
 
+/** A job offer that never went through a board: pasted from WhatsApp, Telegram, SMS or email. */
+const MESSAGE_WORKFLOW = {
+  name: 'check_message',
+  title: 'Is this job message a scam?',
+  description:
+    'Check a job offer I got by WhatsApp, Telegram, SMS or email before I reply or pay anything.',
+  text: (message: string) =>
+    `I received this job message:\n\n"""\n${message}\n"""\n\nCall kazi_check_message with the message exactly as written. Then look for the signs it cannot catch: pressure to act today, a request for my ID, bank details or M-Pesa PIN, a phone number or free email address as the only contact for a large employer, and pay far above the market for little work. Tell me how worried I should be (low, medium, high), quote the exact words that worry you, and what I can check before replying, such as the employer's own careers page. Never tell me to pay anything.`,
+};
+
 /** Workflows across the whole search rather than one job. */
 const SEARCH_WORKFLOWS: { name: string; title: string; description: string; text: string }[] = [
   {
@@ -100,6 +118,15 @@ export function registerKaziPrompts(server: McpServer): void {
       ({ job }) => userMessage(workflow.text(job.trim())),
     );
   }
+  server.registerPrompt(
+    MESSAGE_WORKFLOW.name,
+    {
+      title: MESSAGE_WORKFLOW.title,
+      description: MESSAGE_WORKFLOW.description,
+      argsSchema: messageArgs,
+    },
+    ({ message }) => userMessage(MESSAGE_WORKFLOW.text(message.trim())),
+  );
   for (const workflow of SEARCH_WORKFLOWS) {
     server.registerPrompt(
       workflow.name,
