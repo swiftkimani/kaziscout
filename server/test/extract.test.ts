@@ -228,6 +228,7 @@ describe('detectCountry with world scope', () => {
   it('still reads Georgia and Benin as countries when nothing says otherwise', () => {
     expect(detectCountry('Tbilisi, Georgia', 'world')).toBe('GE');
     expect(detectCountry('Cotonou, Benin', 'world')).toBe('BJ');
+    expect(detectCountries('Ghana, Benin, Nigeria', 'world')).toEqual(['GH', 'BJ', 'NG']);
   });
 
   it('knows more than 150 countries, each with a real name', () => {

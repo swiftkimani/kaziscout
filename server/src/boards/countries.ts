@@ -92,11 +92,9 @@ const AFRICAN_ALIASES: Readonly<Record<string, string>> = {
   swaziland: 'SZ',
   'the gambia': 'GM',
   'sao tome': 'ST',
-  // Nigerian places whose names contain a neighbour's. "Benin, Nigeria" is how boards write
-  // Benin City.
+  // Nigerian places whose names contain a neighbour's.
   'niger state': 'NG',
   'benin city': 'NG',
-  'benin nigeria': 'NG',
   // Capital and major cities, since many postings name only the city.
   nairobi: 'KE',
   mombasa: 'KE',
@@ -224,6 +222,8 @@ export function detectCountries(text: string, scope: 'africa' | 'world' = 'afric
   }
   // Georgia is also a US state, and the state is meant when the text names the United States.
   if (firstNamedAt.has('US')) firstNamedAt.delete('GE');
+  // "Benin, Nigeria" on its own is Benin City. In a longer list, Benin is the country.
+  if (normalise(text) === 'benin nigeria') firstNamedAt.delete('BJ');
   return [...firstNamedAt].sort((a, b) => a[1] - b[1]).map(([code]) => code);
 }
 
