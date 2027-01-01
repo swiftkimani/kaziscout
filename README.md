@@ -215,6 +215,23 @@ check it. For web forms the agent needs a browser tool (Claude in Chrome, Playwr
 computer-use covers native desktop apps. Rehearse on the built-in practice form at
 `/practice-form` first.
 
+## Use it inside Claude (MCP server)
+
+KaziScout also runs as an MCP server, so Claude can use it directly: "what are my best matches
+today?", "should I apply to this one?", "draft the cover letter". KaziScout scans, stores and
+tracks; Claude reads each posting against your CV, explains the fit and saves its verdict back
+into KaziScout. The `morning_job_hunt` prompt runs the whole routine.
+
+Hosted, each person signs in with Clerk, gets their own KaziScout (a separate SQLite file) and a
+personal connector address to add in Claude under Settings → Connectors → Add custom connector,
+or in Claude Code with `claude mcp add --transport http kaziscout <address>`. Making a new
+address switches off the old one.
+
+Locally, with no Clerk keys, `pnpm --filter ./server mcp` serves http://127.0.0.1:8790 and signs
+people up by name. To host it, build `deploy/mcp/Dockerfile` and start it with
+`deploy/mcp/run.sh`; see [ADR-0007](docs/adr/0007-hosted-mcp-server.md) for the design and its
+limits.
+
 ## Project structure
 
 ```

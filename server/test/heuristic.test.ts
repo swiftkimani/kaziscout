@@ -120,6 +120,38 @@ describe('scoreHeuristically', () => {
     expect(evaluation.breakdown?.location).toBe(0);
   });
 
+  it('counts a job open in several countries as local when one of them is yours', () => {
+    // Stored under Malawi, but the location also names Kenya.
+    const evaluation = scoreHeuristically(
+      job({ countryCode: 'MW', location: 'Kenya, Uganda, Rwanda and Malawi' }),
+      profile,
+      NOW,
+    );
+
+    expect(evaluation.breakdown?.location).toBe(1);
+    expect(evaluation.strengths).toContain('Based in Kenya, one of your countries');
+    expect(evaluation.score).toBe(5);
+  });
+
+  it('names the countries a job is open in when none of them is yours', () => {
+    const two = scoreHeuristically(
+      job({ countryCode: 'UG', location: 'Kampala, Uganda; Kigali, Rwanda' }),
+      profile,
+      NOW,
+    );
+    const five = scoreHeuristically(
+      job({ countryCode: undefined, location: 'Uganda, Tanzania, Rwanda, Malawi, Zambia' }),
+      profile,
+      NOW,
+    );
+
+    expect(two.breakdown?.location).toBe(0);
+    expect(two.gaps).toContain('Based in Uganda and Rwanda, none of them in your profile');
+    expect(five.gaps).toContain(
+      'Based in Uganda, Tanzania, Rwanda and 2 other countries, none of them in your profile',
+    );
+  });
+
   it('says what would raise a middling score, and says nothing for a strong one', () => {
     const middling = scoreHeuristically(
       job({ title: 'Office Administrator', body: 'Filing, scheduling and some React.' }),

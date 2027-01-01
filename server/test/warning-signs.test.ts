@@ -12,10 +12,17 @@ describe('findWarningSigns', () => {
     );
   });
 
-  it('flags a request to send money by mobile money', () => {
-    expect(findWarningSigns('Send 300 to our M-Pesa till number to book your slot.')).toContain(
-      'Asks for money by mobile money or transfer.',
-    );
+  it.each([
+    [
+      'a request to send money by mobile money',
+      'Send 300 to our M-Pesa till number to book your slot.',
+    ],
+    [
+      'a request that offers cash or mobile money',
+      'Pay in cash or through our M-Pesa till number by Friday.',
+    ],
+  ])('flags %s', (_label, text) => {
+    expect(findWarningSigns(text)).toContain('Asks for money by mobile money or transfer.');
   });
 
   it('flags promised easy earnings', () => {
@@ -34,6 +41,11 @@ describe('findWarningSigns', () => {
     [
       'a finance role that handles payments',
       'You will process supplier payments and reconcile the bank account.',
+    ],
+    [
+      // A sentence from a career article in the Corporate Staffing feed that was flagged.
+      'a story about a broken till number',
+      'whether he could pay in cash because “the till number is not working.”',
     ],
   ])('does not flag %s', (_label, text) => {
     expect(findWarningSigns(text)).toEqual([]);

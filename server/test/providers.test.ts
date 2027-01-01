@@ -152,6 +152,45 @@ describe('remote API providers', () => {
     ]);
   });
 
+  it('undoes the double encoding in Remote OK text, and leaves correct text alone', async () => {
+    const posting = (id: string, fields: Record<string, string>) => ({
+      id,
+      url: `https://remoteok.com/remote-jobs/${id}`,
+      date: '2026-12-31T10:00:00+00:00',
+      ...fields,
+    });
+    // Remote OK sends "á" as the two characters U+00C3 U+00A1, and so on for every character.
+    const body = JSON.stringify([
+      { legal: 'API Terms of Service' },
+      posting('1', {
+        position: 'Mec\u00c3\u00a1nico Automotriz Diagn\u00c3\u00b3stico',
+        company: 'Taller L\u00c3\u00b3pez',
+        location: 'M\u00c3\u00a9xico',
+        description: '<p>We\u00e2\u0080\u0099re hiring\u00c2\u00a0now</p>',
+      }),
+      posting('2', {
+        position: 'Mecánico',
+        company: 'Café Ltd',
+        description: '<p>We’re hiring</p>',
+      }),
+    ]);
+
+    const jobs = await remoteOkProvider(remoteBoard, { fetchText: () => Promise.resolve(body) });
+
+    expect(jobs[0]).toMatchObject({
+      title: 'Mecánico Automotriz Diagnóstico',
+      company: 'Taller López',
+      location: 'México',
+      bodyHtml: '<p>We’re hiring\u00a0now</p>',
+    });
+    expect(jobs[1]).toMatchObject({
+      title: 'Mecánico',
+      company: 'Café Ltd',
+      location: 'Worldwide',
+      bodyHtml: '<p>We’re hiring</p>',
+    });
+  });
+
   it('reports a changed response format instead of returning nothing', async () => {
     await expect(
       remotiveProvider(remoteBoard, { fetchText: () => Promise.resolve('{"postings":[]}') }),
