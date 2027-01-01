@@ -227,6 +227,32 @@ describe('TenantPool', () => {
       await tenants.closeAll();
     }
   });
+
+  it('fetches a page a person adds for them, not from what another person read', async () => {
+    const asked: string[] = [];
+    const page =
+      '<title>Data Analyst</title><main><h1>Data Analyst</h1><p>Acme is hiring a data analyst in Nairobi to keep county health reporting accurate.</p></main>';
+    const tenants = new TenantPool({
+      config: loadConfig({ LOG_LEVEL: 'silent' }),
+      boards: [],
+      dataDir,
+      fetchText: (url) => {
+        asked.push(url);
+        return Promise.resolve(page);
+      },
+    });
+    // An address written as a number is checked without a DNS lookup.
+    const posting = 'https://93.184.216.34/jobs/1';
+    try {
+      for (const person of ['amina', 'baraka']) {
+        const tenant = await tenants.get(person);
+        await tenant.call('POST', '/v1/jobs', { url: posting });
+      }
+      expect(asked).toEqual([posting, posting]);
+    } finally {
+      await tenants.closeAll();
+    }
+  });
 });
 
 /** Sends one MCP request and returns the JSON-RPC message from the streamed reply. */

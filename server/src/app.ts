@@ -44,6 +44,8 @@ export interface AppOptions {
   boards: Board[];
   /** Overrides for tests; production uses the real network, clock and desktop. */
   fetchText?: FetchText;
+  /** What scans read through, when not fetchText. The hosted server passes one copy for everyone. */
+  sourceFetchText?: FetchText;
   resolveHost?: ResolveHost;
   ai?: AiClient;
   desktop?: DesktopAssistant;
@@ -56,6 +58,7 @@ const WEB_DIST = fileURLToPath(new URL('../../web/dist', import.meta.url));
 export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   const { config, db, boards, now } = options;
   const fetchText = options.fetchText ?? defaultFetchText;
+  const sourceFetchText = options.sourceFetchText ?? fetchText;
 
   const app = Fastify({
     logger: {
@@ -77,9 +80,10 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   const ai = options.ai ?? createAiClient(config);
   const desktop =
     options.desktop ?? (config.DESKTOP_ASSIST_ENABLED ? new ComputerUseDesktop() : undefined);
-  const converter: PageConverter = config.FIRECRAWL_API_KEY
-    ? new FirecrawlConverter(config.FIRECRAWL_API_KEY)
-    : new LocalConverter(fetchText);
+  const converterReading = (read: FetchText): PageConverter =>
+    config.FIRECRAWL_API_KEY
+      ? new FirecrawlConverter(config.FIRECRAWL_API_KEY)
+      : new LocalConverter(read);
 
   const evaluationService = new EvaluationService({
     jobs,
@@ -88,17 +92,19 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     ai: ai ? new AiJobEvaluator(ai) : undefined,
     now,
   });
-  const markdownService = new MarkdownService({
-    converter,
-    jobs,
-    resolveHost: options.resolveHost,
-  });
+  const markdownReading = (read: FetchText) =>
+    new MarkdownService({
+      converter: converterReading(read),
+      jobs,
+      resolveHost: options.resolveHost,
+    });
+  const markdownService = markdownReading(fetchText);
   // On a metered connection the extra page fetches are skipped; postings are fetched on demand.
   const completer = config.LIGHT_DATA
     ? undefined
     : new PostingCompleter({
         jobs,
-        markdown: markdownService,
+        markdown: markdownReading(sourceFetchText),
         evaluation: evaluationService,
         logger: app.log,
       });
@@ -120,7 +126,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     evaluation: evaluationService,
     completer,
     autoAssessor,
-    providerContext: { fetchText, now },
+    providerContext: { fetchText: sourceFetchText, now },
     logger: app.log,
     now,
   });

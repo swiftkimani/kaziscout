@@ -13,8 +13,9 @@ interface Answer {
  * answer, so a source is asked once per window however many people scan. A failure is shared the
  * same way, so a source that refused one scan is not asked again by the next.
  *
- * Only what a source would send anyone is shared: a request carries a source's address and no one's
- * details, and each person's jobs still go to their own database.
+ * Only scans read through it: a page a person asks for is fetched for them alone. What is shared is
+ * what a source would send anyone, since a request carries its address and no one's details, and
+ * each person's jobs still go to their own database.
  */
 export class SharedFetches {
   private readonly answers = new Map<string, Answer>();

@@ -171,7 +171,7 @@ export class TenantPool {
       dataDir: string;
       /** How many people's scans may run at the same time. */
       scanSlots?: number;
-      /** The network, for tests; every person's requests go through one shared copy of it. */
+      /** The network, for tests; production uses the real one. */
       fetchText?: FetchText;
       now?: () => Date;
     },
@@ -214,7 +214,9 @@ export class TenantPool {
       config: this.options.config,
       db,
       boards: this.options.boards,
-      fetchText: this.fetches.fetch,
+      // Only scans read the shared copy. A page a person asks for is fetched for them.
+      fetchText: this.options.fetchText,
+      sourceFetchText: this.fetches.fetch,
     });
     const call: ApiCall = async <T>(method: HttpMethod, url: string, payload?: object) => {
       const response = await app.inject({ method, url, payload });
