@@ -9,7 +9,9 @@ const SIGNS: ReadonlyArray<readonly [warning: string, pattern: RegExp]> = [
   ],
   [
     'Asks for money by mobile money or transfer.',
-    /\b(?:send|deposit|pay|transfer)\b[^.\n]{0,40}\b(?:m-?pesa|mobile money|momo|airtel money|till number|paybill|western union|bank account)\b/i,
+    // The verb and the channel must sit in one clause: "could pay in cash because the till
+    // number is down" is a story about paying, not a request for money.
+    /\b(?:send|deposit|pay|transfer)\b(?:(?!\b(?:because|but|although|though|whereas|while)\b)[^.\n]){0,40}\b(?:m-?pesa|mobile money|momo|airtel money|till number|paybill|western union|bank account)\b/i,
   ],
   [
     'Promises unusually easy or guaranteed earnings.',

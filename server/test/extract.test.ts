@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   COUNTRIES,
   COUNTRIES_WITH_A_REGION,
+  detectCountries,
   detectCountry,
   findStatedRestriction,
   judgeRemoteRestriction,
@@ -200,6 +201,34 @@ describe('detectCountry with world scope', () => {
 
   it('does not match countries outside Africa in the default scope', () => {
     expect(detectCountry('Berlin, Germany')).toBeUndefined();
+  });
+
+  it('lists countries in the order the location names them', () => {
+    expect(detectCountries('Kenya, Uganda, Rwanda and Malawi', 'world')).toEqual([
+      'KE',
+      'UG',
+      'RW',
+      'MW',
+    ]);
+    expect(detectCountry('Kenya, Rwanda, Malawi, Zambia, Tanzania', 'world')).toBe('KE');
+  });
+
+  it.each([
+    ['Atlanta, Georgia, USA; Tampa, Florida', ['US']],
+    ['Newark, New Jersey', ['US']],
+    ['Albuquerque, New Mexico, United States', ['US']],
+    ['Lake Macquarie, New South Wales, Australia', ['AU']],
+    ['Minna, Niger State, Nigeria', ['NG']],
+    ['Benin, Nigeria', ['NG']],
+    ['Kimpese, Democratic Republic of Congo', ['CD']],
+  ])('reads "%s" as a place inside one country', (text, codes) => {
+    expect(detectCountries(text, 'world')).toEqual(codes);
+  });
+
+  it('still reads Georgia and Benin as countries when nothing says otherwise', () => {
+    expect(detectCountry('Tbilisi, Georgia', 'world')).toBe('GE');
+    expect(detectCountry('Cotonou, Benin', 'world')).toBe('BJ');
+    expect(detectCountries('Ghana, Benin, Nigeria', 'world')).toEqual(['GH', 'BJ', 'NG']);
   });
 
   it('knows more than 150 countries, each with a real name', () => {
