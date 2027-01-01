@@ -129,4 +129,23 @@ describe('fetchText', () => {
     await expect(read('https://board.example/feed')).rejects.toThrow('redirected too many times');
     expect(calls).toBe(6);
   });
+
+  it('stops reading a page once it passes the size limit', async () => {
+    const megabyte = new Uint8Array(1024 * 1024);
+    let sent = 0;
+    const endless = new ReadableStream({
+      pull(controller) {
+        sent += 1;
+        // Ends eventually, so that reading all of it fails the test instead of hanging it.
+        if (sent > 64) controller.close();
+        else controller.enqueue(megabyte);
+      },
+    });
+    vi.stubGlobal('fetch', () => Promise.resolve(new Response(endless)));
+
+    await expect(fetchText('https://board.example/feed')).rejects.toThrow(
+      'board.example sent more data than expected.',
+    );
+    expect(sent).toBeLessThan(10);
+  });
 });

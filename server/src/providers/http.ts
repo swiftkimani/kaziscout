@@ -23,7 +23,7 @@ export type FetchText = (url: string, init?: FetchInit) => Promise<string>;
 interface Fetched {
   status: number;
   ok: boolean;
-  body: ArrayBuffer;
+  text: string;
 }
 
 /**
@@ -61,15 +61,32 @@ async function request(url: string, init: FetchInit, resolveHost?: ResolveHost):
   }
 }
 
+/** Reads a body, stopping as soon as it passes the size limit, so a huge one is never held. */
+async function readCapped(response: Response, url: string): Promise<string> {
+  const chunks: Uint8Array[] = [];
+  let bytes = 0;
+  for await (const chunk of response.body ?? []) {
+    bytes += chunk.byteLength;
+    if (bytes > MAX_BODY_BYTES) {
+      throw new UpstreamError(`${new URL(url).host} sent more data than expected.`, { url, bytes });
+    }
+    chunks.push(chunk);
+  }
+  return new TextDecoder().decode(Buffer.concat(chunks));
+}
+
 async function fetchOnce(
   url: string,
   init: FetchInit,
   resolveHost?: ResolveHost,
 ): Promise<Fetched> {
   const response = await request(url, init, resolveHost);
+  if (!response.ok) {
+    await response.body?.cancel();
+    return { status: response.status, ok: false, text: '' };
+  }
   // The time limit covers this too: a server can send headers and then stall.
-  const body = response.ok ? await response.arrayBuffer() : new ArrayBuffer(0);
-  return { status: response.status, ok: response.ok, body };
+  return { status: response.status, ok: true, text: await readCapped(response, url) };
 }
 
 /**
@@ -88,7 +105,7 @@ export function createFetchText(options: { resolveHost?: ResolveHost } = {}): Fe
       try {
         fetched = await fetchOnce(url, init, options.resolveHost);
       } catch (error) {
-        // A refused redirect will not change on a second try.
+        // A refused redirect or an oversized page will not change on a second try.
         if (error instanceof AppError) throw error;
         reason = error instanceof Error ? error.message : String(error);
       }
@@ -100,13 +117,7 @@ export function createFetchText(options: { resolveHost?: ResolveHost } = {}): Fe
         status: fetched.status,
       });
     }
-    if (fetched.body.byteLength > MAX_BODY_BYTES) {
-      throw new UpstreamError(`${host} sent more data than expected.`, {
-        url,
-        bytes: fetched.body.byteLength,
-      });
-    }
-    return new TextDecoder().decode(fetched.body);
+    return fetched.text;
   };
 }
 
