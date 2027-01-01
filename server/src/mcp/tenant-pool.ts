@@ -4,7 +4,9 @@ import { buildApp } from '../app.js';
 import type { Board } from '../boards/registry.js';
 import type { Config } from '../config.js';
 import { migrate, openDb, type Db } from '../db/client.js';
+import { fetchText as networkFetchText, type FetchText } from '../providers/http.js';
 import type { BoardScan } from '../repositories/board-scans.js';
+import { SharedFetches } from './shared-fetches.js';
 import { ACCOUNT_ID } from './user-directory.js';
 
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
@@ -17,6 +19,12 @@ export class ApiCallError extends Error {}
 
 // A full scan makes one request to every source, so each person may start one every 10 minutes.
 const SCAN_REST_MS = 10 * 60 * 1000;
+// Sources' answers are shared for as long as a person rests between scans, so however many
+// people scan, the server asks a source at most once in that time.
+const SHARED_FOR_MS = SCAN_REST_MS;
+// On 2027-01-01 one full scan's answers came to 24 million characters, about 25 MB of memory;
+// this leaves a third more. Past it the oldest answers are dropped, which only means asking again.
+const SHARED_MAX_CHARS = 32 * 1024 * 1024;
 
 type LastScan =
   | { finishedAt: string; sources: number; failedSources: number; newJobs: number }
@@ -154,6 +162,7 @@ export interface Tenant {
 export class TenantPool {
   private readonly tenants = new Map<string, Promise<Tenant>>();
   private readonly scanSlots: ScanSlots;
+  private readonly fetches: SharedFetches;
 
   constructor(
     private readonly options: {
@@ -162,10 +171,17 @@ export class TenantPool {
       dataDir: string;
       /** How many people's scans may run at the same time. */
       scanSlots?: number;
+      /** The network, for tests; every person's requests go through one shared copy of it. */
+      fetchText?: FetchText;
       now?: () => Date;
     },
   ) {
     this.scanSlots = new ScanSlots(options.scanSlots ?? 2);
+    this.fetches = new SharedFetches(
+      options.fetchText ?? networkFetchText,
+      { freshForMs: SHARED_FOR_MS, maxChars: SHARED_MAX_CHARS },
+      options.now,
+    );
   }
 
   get(userId: string): Promise<Tenant> {
@@ -194,7 +210,12 @@ export class TenantPool {
     if (!ACCOUNT_ID.test(userId)) throw new Error('Refusing an account id that is not path-safe');
     const db = openDb(join(this.options.dataDir, 'users', `${userId}.sqlite`));
     migrate(db);
-    const app = await buildApp({ config: this.options.config, db, boards: this.options.boards });
+    const app = await buildApp({
+      config: this.options.config,
+      db,
+      boards: this.options.boards,
+      fetchText: this.fetches.fetch,
+    });
     const call: ApiCall = async <T>(method: HttpMethod, url: string, payload?: object) => {
       const response = await app.inject({ method, url, payload });
       const body = (response.body ? response.json() : {}) as T & { error?: { message: string } };

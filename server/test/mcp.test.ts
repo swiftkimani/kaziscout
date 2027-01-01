@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { get, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { loadConfig } from '../src/config.js';
 import { frontendApiFromPublishableKey, type AccountVerifier } from '../src/mcp/accounts.js';
 import { createMcpHttpServer } from '../src/mcp/http-server.js';
-import { isScannable, loadBoards } from '../src/boards/registry.js';
+import { isScannable, loadBoards, type Board } from '../src/boards/registry.js';
 import {
   clerkPage,
   pageSecurityPolicy,
@@ -185,6 +185,47 @@ describe('ScanRunner', () => {
 
   it('refuses a scan limit below one', () => {
     expect(() => new ScanSlots(0)).toThrow(RangeError);
+  });
+});
+
+describe('TenantPool', () => {
+  it('asks a source once when two people scan, and stores its jobs for each of them', async () => {
+    const feed = readFileSync(new URL('./fixtures/plain-jobs.rss', import.meta.url), 'utf8');
+    const asked: string[] = [];
+    const board: Board = {
+      id: 'example-board',
+      name: 'Example Board',
+      url: 'https://jobs.example.com',
+      countries: ['ZW'],
+      category: 'general',
+      language: 'en',
+      access: { type: 'rss', feedUrl: 'https://jobs.example.com/feed/' },
+      status: 'live',
+      checkedAt: '2027-01-01',
+    };
+    const tenants = new TenantPool({
+      config: loadConfig({ LOG_LEVEL: 'silent', LIGHT_DATA: 'true' }),
+      boards: [board],
+      dataDir,
+      fetchText: (url) => {
+        asked.push(url);
+        return Promise.resolve(feed);
+      },
+    });
+    try {
+      for (const person of ['amina', 'baraka']) {
+        const tenant = await tenants.get(person);
+        const { data } = await tenant.call<{ data: { outcome: string; jobsNew: number }[] }>(
+          'POST',
+          '/v1/scans',
+        );
+        expect(data[0]?.outcome).toBe('ok');
+        expect(data[0]?.jobsNew).toBeGreaterThan(0);
+      }
+      expect(asked).toEqual(['https://jobs.example.com/feed/']);
+    } finally {
+      await tenants.closeAll();
+    }
   });
 });
 
