@@ -1,8 +1,25 @@
+import { createServer, type RequestListener, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { UpstreamError } from '../src/errors.js';
-import { fetchText } from '../src/providers/http.js';
+import { UnsafeUrlError, UpstreamError } from '../src/errors.js';
+import { createFetchText, fetchText } from '../src/providers/http.js';
 
-afterEach(() => vi.unstubAllGlobals());
+const servers: Server[] = [];
+afterEach(() => {
+  vi.unstubAllGlobals();
+  for (const server of servers.splice(0)) server.close();
+});
+
+/** A real server on this machine, so redirects are followed as the network would follow them. */
+async function serve(handler: RequestListener): Promise<string> {
+  const server = createServer(handler);
+  servers.push(server);
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+}
+
+/** Answers with a redirect to `location`, as a page that has moved does. */
+const movedTo = (location: string) => new Response(null, { status: 301, headers: { location } });
 
 describe('fetchText', () => {
   it('returns the body of a successful response', async () => {
@@ -71,5 +88,45 @@ describe('fetchText', () => {
 
     expect(failure).toBeInstanceOf(UpstreamError);
     expect((failure as UpstreamError).message).toBe("Couldn't reach board.example.");
+  });
+
+  it('does not follow a redirect into this machine or a private network', async () => {
+    let internalHits = 0;
+    const internal = await serve((_request, response) => {
+      internalHits += 1;
+      response.end('internal only');
+    });
+    const outside = await serve((_request, response) => {
+      response.writeHead(302, { location: `${internal}/admin` }).end();
+    });
+
+    const failure = await fetchText(outside).catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(UnsafeUrlError);
+    expect(internalHits).toBe(0);
+  });
+
+  it('follows a redirect to a public address', async () => {
+    const asked: string[] = [];
+    vi.stubGlobal('fetch', (url: string) => {
+      asked.push(url);
+      return Promise.resolve(asked.length === 1 ? movedTo('/new') : new Response('<rss/>'));
+    });
+    const read = createFetchText({ resolveHost: () => Promise.resolve(['93.184.216.34']) });
+
+    await expect(read('https://board.example/feed')).resolves.toBe('<rss/>');
+    expect(asked).toEqual(['https://board.example/feed', 'https://board.example/new']);
+  });
+
+  it('gives up after too many redirects', async () => {
+    let calls = 0;
+    vi.stubGlobal('fetch', () => {
+      calls += 1;
+      return Promise.resolve(movedTo('/again'));
+    });
+    const read = createFetchText({ resolveHost: () => Promise.resolve(['93.184.216.34']) });
+
+    await expect(read('https://board.example/feed')).rejects.toThrow('redirected too many times');
+    expect(calls).toBe(6);
   });
 });
