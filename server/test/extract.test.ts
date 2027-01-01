@@ -203,6 +203,16 @@ describe('detectCountry with world scope', () => {
     expect(detectCountry('Berlin, Germany')).toBeUndefined();
   });
 
+  it('lists countries in the order the location names them', () => {
+    expect(detectCountries('Kenya, Uganda, Rwanda and Malawi', 'world')).toEqual([
+      'KE',
+      'UG',
+      'RW',
+      'MW',
+    ]);
+    expect(detectCountry('Kenya, Rwanda, Malawi, Zambia, Tanzania', 'world')).toBe('KE');
+  });
+
   it.each([
     ['Atlanta, Georgia, USA; Tampa, Florida', ['US']],
     ['Newark, New Jersey', ['US']],
