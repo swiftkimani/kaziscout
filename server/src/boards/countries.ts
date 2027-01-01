@@ -85,12 +85,18 @@ const AFRICAN_ALIASES: Readonly<Record<string, string>> = {
   'cote d ivoire': 'CI',
   'ivory coast': 'CI',
   'democratic republic of the congo': 'CD',
+  'democratic republic of congo': 'CD',
   drc: 'CD',
   'congo kinshasa': 'CD',
   'cape verde': 'CV',
   swaziland: 'SZ',
   'the gambia': 'GM',
   'sao tome': 'ST',
+  // Nigerian places whose names contain a neighbour's. "Benin, Nigeria" is how boards write
+  // Benin City.
+  'niger state': 'NG',
+  'benin city': 'NG',
+  'benin nigeria': 'NG',
   // Capital and major cities, since many postings name only the city.
   nairobi: 'KE',
   mombasa: 'KE',
@@ -163,6 +169,10 @@ const WORLD_ALIASES: Readonly<Record<string, string>> = {
   russia: 'RU',
   vietnam: 'VN',
   palestine: 'PS',
+  // States whose names contain a country's. Georgia needs the text around it: see detectCountries.
+  'new jersey': 'US',
+  'new mexico': 'US',
+  'new south wales': 'AU',
 };
 
 function normalise(text: string): string {
@@ -208,7 +218,8 @@ export function detectCountries(text: string, scope: 'africa' | 'world' = 'afric
     // Remove the match so "Guinea-Bissau" is not also counted as "Guinea".
     haystack = haystack.replace(new RegExp(pattern.source, 'g'), '  ').trim();
   }
-  return found;
+  // Georgia is also a US state, and the state is meant when the text names the United States.
+  return found.includes('US') ? found.filter((code) => code !== 'GE') : found;
 }
 
 /** The first country named in free text, or undefined when none is. */
