@@ -1,6 +1,6 @@
 # CONTEXT — KaziScout
 
-_Last updated: 2026-12-31 by Benard Kimani_
+_Last updated: 2027-01-01 by Benard Kimani_
 
 ## Current goal
 
@@ -28,6 +28,9 @@ First public release: a working local job-search agent for Africa with a web UI.
 
 ## Done
 
+- 2027-01-01 A job open in several countries is scored against each of them (#21); states and
+  cities such as "Atlanta, Georgia" and "Niger State" are read as the right country (#22);
+  Remote OK's double-encoded text is repaired as it is read (#23).
 - 2026-12-31 Connector page reworked to match the app (#15); `kazi_check_message` checks job
   offers pasted from WhatsApp, SMS or email (#16); Corporate Staffing became link-out and the
   mobile money sign needs one clause (#17); scans queue beyond `MCP_SCAN_CONCURRENCY` (#18);
@@ -109,7 +112,10 @@ Can be done by anyone (a longer list of automation and interface ideas is in
 - The hosted MCP server runs on Clerk development keys, which have strict usage limits; move to
   a production Clerk instance before inviting many people.
 - A role located only as "Remote" whose text states no limit is treated as open to everyone.
-- "Georgia" in a location is read as the country, not the US state.
+- A job stores one country, the first its location names. Scoring checks every country named,
+  but the country filter matches only the stored one. Scores stored before 2027-01-01 keep the
+  old reading until the profile is saved again, which re-scores every job.
+- Georgia is read as the US state only when the same text names the United States.
 - Personio was not added: the only tenants that answered returned an identical placeholder.
 - Workday is read 20 roles at a time and SmartRecruiters 100, both without descriptions;
   "Fetch full posting" fills a description in. Elastic's Greenhouse feed exceeds the 5 MB cap.
@@ -118,7 +124,6 @@ Can be done by anyone (a longer list of automation and interface ideas is in
   only articles and is now link-out.
 - FHI 360's and Mastercard's Workday sites answer KaziScout with HTTP 429 since 2026-12-31, so
   they are not scanned until a re-check finds them live.
-- Some Remote OK descriptions arrive with mis-encoded characters from the source.
 - The Claude client does not opt in to server-side refusal fallbacks.
 - Alerts fire only after scheduled scans, not manual ones.
 - Desktop accessibility tools cannot see web form fields in Chromium browsers; the agent skill
