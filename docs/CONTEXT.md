@@ -10,7 +10,7 @@ First public release: a working local job-search agent for Africa with a web UI.
 
 | Area                       | State           | Notes                                                                                                                      |
 | -------------------------- | --------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| MCP server (Claude)        | done, hosted    | 16 tools and 9 prompt-menu workflows; 19 tests. Hosted on Clerk development keys; sign-in screen checked, no full sign-in  |
+| MCP server (Claude)        | done, hosted    | 16 tools and 9 prompt-menu workflows; 25 tests. Hosted on Clerk development keys; sign-in screen checked, no full sign-in  |
 | Source registry            | done            | 131 sources re-checked on 2026-12-31; 57 scanned (24 boards, 33 employers)                                                 |
 | Scanners                   | done            | RSS, Teamtailor feeds, 3 remote job APIs, 7 hiring systems. Every employer was scanned live.                               |
 | Countries and regions      | done            | 234 countries; region limits resolve for every profile; limits stated in posting text are read                             |
@@ -28,6 +28,8 @@ First public release: a working local job-search agent for Africa with a web UI.
 
 ## Done
 
+- 2027-01-01 The hosted server asks each source at most once in ten minutes, however many
+  people scan (#25).
 - 2027-01-01 A job open in several countries is scored against each of them (#21); states and
   cities such as "Atlanta, Georgia" and "Niger State" are read as the right country (#22);
   Remote OK's double-encoded text is repaired as it is read (#23).
@@ -108,7 +110,9 @@ Can be done by anyone (a longer list of automation and interface ideas is in
 - The web app's sign-in is one shared token for one owner. Many people are served only by the
   MCP server (ADR-0007), which has no web screens of its own beyond the sign-in page.
 - MCP connector tokens travel in the URL and so appear in the host proxy's access log; replace
-  with OAuth through Clerk (ADR-0007 follow-ups). Each person scans every source separately.
+  with OAuth through Clerk (ADR-0007 follow-ups).
+- The hosted server shares each source's answer for ten minutes, so someone scanning soon after
+  another person reads a feed up to ten minutes old, and a refusal is shared for as long.
 - The hosted MCP server runs on Clerk development keys, which have strict usage limits; move to
   a production Clerk instance before inviting many people.
 - A role located only as "Remote" whose text states no limit is treated as open to everyone.
