@@ -85,12 +85,16 @@ const AFRICAN_ALIASES: Readonly<Record<string, string>> = {
   'cote d ivoire': 'CI',
   'ivory coast': 'CI',
   'democratic republic of the congo': 'CD',
+  'democratic republic of congo': 'CD',
   drc: 'CD',
   'congo kinshasa': 'CD',
   'cape verde': 'CV',
   swaziland: 'SZ',
   'the gambia': 'GM',
   'sao tome': 'ST',
+  // Nigerian places whose names contain a neighbour's.
+  'niger state': 'NG',
+  'benin city': 'NG',
   // Capital and major cities, since many postings name only the city.
   nairobi: 'KE',
   mombasa: 'KE',
@@ -163,6 +167,10 @@ const WORLD_ALIASES: Readonly<Record<string, string>> = {
   russia: 'RU',
   vietnam: 'VN',
   palestine: 'PS',
+  // States whose names contain a country's. Georgia needs the text around it: see detectCountries.
+  'new jersey': 'US',
+  'new mexico': 'US',
+  'new south wales': 'AU',
 };
 
 function normalise(text: string): string {
@@ -194,21 +202,29 @@ const AFRICA_LOOKUP = buildLookup([AFRICAN_COUNTRIES, AFRICAN_ALIASES]);
 const WORLD_LOOKUP = buildLookup([COUNTRIES, AFRICAN_ALIASES, WORLD_ALIASES]);
 
 /**
- * Finds every country named in free text, in the order the lookup matches them.
+ * Finds every country named in free text, in the order the text names them.
  * Use scope "world" only on short location text: names such as Georgia, Jordan and Chad are
  * also ordinary words and would match by accident in a job description.
  */
 export function detectCountries(text: string, scope: 'africa' | 'world' = 'africa'): string[] {
   let haystack = normalise(text);
   if (!haystack) return [];
-  const found: string[] = [];
+  const firstNamedAt = new Map<string, number>();
+  // The lookup tries longer names first, so "South Sudan" is found before "Sudan" inside it.
   for (const [pattern, code] of scope === 'world' ? WORLD_LOOKUP : AFRICA_LOOKUP) {
-    if (!pattern.test(haystack)) continue;
-    if (!found.includes(code)) found.push(code);
-    // Remove the match so "Guinea-Bissau" is not also counted as "Guinea".
-    haystack = haystack.replace(new RegExp(pattern.source, 'g'), '  ').trim();
+    const match = pattern.exec(haystack);
+    if (!match) continue;
+    const earlier = firstNamedAt.get(code);
+    if (earlier === undefined || match.index < earlier) firstNamedAt.set(code, match.index);
+    // Blank the match out so "Guinea-Bissau" is not also counted as "Guinea". Blanking with as
+    // many spaces keeps every position pointing into the original text.
+    haystack = haystack.replace(new RegExp(pattern.source, 'g'), (name) => ' '.repeat(name.length));
   }
-  return found;
+  // Georgia is also a US state, and the state is meant when the text names the United States.
+  if (firstNamedAt.has('US')) firstNamedAt.delete('GE');
+  // "Benin, Nigeria" on its own is Benin City. In a longer list, Benin is the country.
+  if (normalise(text) === 'benin nigeria') firstNamedAt.delete('BJ');
+  return [...firstNamedAt].sort((a, b) => a[1] - b[1]).map(([code]) => code);
 }
 
 /** The first country named in free text, or undefined when none is. */

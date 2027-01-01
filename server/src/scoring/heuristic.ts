@@ -1,4 +1,9 @@
-import { COUNTRIES, findStatedRestriction, judgeRemoteRestriction } from '../boards/countries.js';
+import {
+  COUNTRIES,
+  detectCountries,
+  findStatedRestriction,
+  judgeRemoteRestriction,
+} from '../boards/countries.js';
 import type { Evaluation, JobEvaluator, Profile, ScorableJob, ScoreBreakdown } from './types.js';
 import { findWarningSigns } from './warning-signs.js';
 
@@ -78,13 +83,39 @@ function scoreUnrestrictedRemote(
   return { value: 1, reason: 'Remote role with no region limit stated' };
 }
 
+// Enough names to say where a role is without the reason running on.
+const NAMED_PLACES_SHOWN = 3;
+const listOfNames = new Intl.ListFormat('en-GB', { type: 'conjunction' });
+
+const nameOf = (code: string): string => COUNTRIES[code] ?? code;
+
+/** The job's stored country first, then any others its location names, such as "Kenya, Uganda". */
+function countriesOf(job: ScorableJob): string[] {
+  const named = detectCountries(job.location ?? '', 'world');
+  if (!job.countryCode) return named;
+  return [job.countryCode, ...named.filter((code) => code !== job.countryCode)];
+}
+
+function describeCountries(codes: string[]): string {
+  const names = codes.slice(0, NAMED_PLACES_SHOWN).map(nameOf);
+  const others = codes.length - names.length;
+  if (others === 1) names.push('1 other country');
+  if (others > 1) names.push(`${others} other countries`);
+  return listOfNames.format(names);
+}
+
 function scoreLocation(job: ScorableJob, profile: Profile): { value: number; reason: string } {
   if (job.isRemote) return scoreRemoteLocation(job, profile);
-  if (!job.countryCode) return { value: 0.5, reason: 'The posting does not state a country' };
-  const country = COUNTRIES[job.countryCode] ?? job.countryCode;
-  return profile.countries.includes(job.countryCode)
-    ? { value: 1, reason: `Based in ${country}, one of your countries` }
-    : { value: 0, reason: `Based in ${country}, which is not in your profile` };
+  const countries = countriesOf(job);
+  if (countries.length === 0) {
+    return { value: 0.5, reason: 'The posting does not state a country' };
+  }
+  const yours = countries.find((code) => profile.countries.includes(code));
+  if (yours) return { value: 1, reason: `Based in ${nameOf(yours)}, one of your countries` };
+  const where = describeCountries(countries);
+  return countries.length === 1
+    ? { value: 0, reason: `Based in ${where}, which is not in your profile` }
+    : { value: 0, reason: `Based in ${where}, none of them in your profile` };
 }
 
 function scoreFreshness(listedAt: Date, now: Date): number {

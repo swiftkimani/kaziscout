@@ -52,6 +52,8 @@
   --column-min: 320px;
   --content-max: 1120px;
   --picker-max: 320px;
+  --panel-width: 400px;
+  --label-width: 160px;
   --target-min: 44px;
   --border-width: 1px;
   --focus-width: 3px;
