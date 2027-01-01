@@ -28,6 +28,8 @@ First public release: a working local job-search agent for Africa with a web UI.
 
 ## Done
 
+- 2027-01-01 Redirects are followed only to public addresses, and a page is abandoned once it
+  passes 5 MB.
 - 2027-01-01 The hosted server asks each source at most once in ten minutes, however many
   people scan (#25).
 - 2027-01-01 A job open in several countries is scored against each of them (#21); states and
@@ -128,6 +130,9 @@ Can be done by anyone (a longer list of automation and interface ideas is in
   only articles and is now link-out.
 - FHI 360's and Mastercard's Workday sites answer KaziScout with HTTP 429 since 2026-12-31, so
   they are not scanned until a re-check finds them live.
+- A fetched address is checked and then looked up again to connect, so a site whose DNS answer
+  changes between the two is not caught. Closing this needs a check at connection time.
+- Global South Opportunities redirected its feed to its home page on 2027-01-01.
 - The Claude client does not opt in to server-side refusal fallbacks.
 - Alerts fire only after scheduled scans, not manual ones.
 - Desktop accessibility tools cannot see web form fields in Chromium browsers; the agent skill
