@@ -90,6 +90,24 @@ const remoteOkJobSchema = z.object({
   date: z.string(),
 });
 
+const STRICT_UTF8 = new TextDecoder('utf-8', { fatal: true });
+
+/**
+ * Undoes the double encoding in Remote OK's text. Its API sends each byte of a UTF-8 character
+ * as a character of its own, so "á" arrives as "Ã¡"; reading those characters back as bytes gives
+ * the original. Text that does not decode that way, because it holds a character above U+00FF
+ * or bytes that are not UTF-8, is kept as it came, so correctly encoded text passes unchanged.
+ * Other boards send correct text, and some of it would be damaged by this, so it stays here.
+ */
+function undoDoubleEncoding(text: string): string {
+  if (!/[\u0080-\u00ff]/.test(text) || /[\u0100-\u{10ffff}]/u.test(text)) return text;
+  try {
+    return STRICT_UTF8.decode(Buffer.from(text, 'latin1'));
+  } catch {
+    return text;
+  }
+}
+
 export const remoteOkProvider: Provider = async (_board, { fetchText }) => {
   const body = await fetchText('https://remoteok.com/api', { accept: 'application/json' });
   // The first array element is a legal notice, not a job.
@@ -99,11 +117,11 @@ export const remoteOkProvider: Provider = async (_board, { fetchText }) => {
     .parse(entries)
     .map((job): RawJob => ({
       externalId: job.id,
-      title: job.position,
-      company: job.company,
-      location: job.location || 'Worldwide',
+      title: undoDoubleEncoding(job.position),
+      company: undoDoubleEncoding(job.company),
+      location: undoDoubleEncoding(job.location) || 'Worldwide',
       url: job.url,
-      bodyHtml: job.description,
+      bodyHtml: undoDoubleEncoding(job.description),
       postedAt: new Date(job.date),
       isRemote: true,
     }));
